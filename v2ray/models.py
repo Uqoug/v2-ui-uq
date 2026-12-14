@@ -40,9 +40,9 @@ class Inbound(db.Model):
             'port': self.port,
             'listen': self.listen,
             'protocol': self.protocol,
-            'settings': json.loads(self.settings, encoding='utf-8'),
-            'stream_settings': json.loads(self.stream_settings, encoding='utf-8'),
-            'sniffing': json.loads(self.sniffing, encoding='utf-8'),
+            'settings': json.loads(self.settings),
+            'stream_settings': json.loads(self.stream_settings),
+            'sniffing': json.loads(self.sniffing),
             'remark': self.remark,
             'up': self.up,
             'down': self.down,
@@ -54,11 +54,14 @@ class Inbound(db.Model):
             'port': self.port,
             'listen': self.listen,
             'protocol': self.protocol,
-            'settings': json.loads(self.settings, encoding='utf-8'),
-            'streamSettings': json.loads(self.stream_settings, encoding='utf-8'),
-            'sniffing': json.loads(self.sniffing, encoding='utf-8'),
+            'settings': json.loads(self.settings),
+            'streamSettings': json.loads(self.stream_settings),
+            'sniffing': json.loads(self.sniffing),
             'tag': self.tag,
         }
 
     def to_v2_str(self):
-        return json.dumps(self.to_v2_json(), indent=2, separators=(',', ': '), sort_keys=True, ensure_ascii=False)
+        return json.dumps(
+            self.to_v2_json(), indent=2,
+            separators=(',', ': '), sort_keys=True, ensure_ascii=False
+        )

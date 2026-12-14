@@ -6,8 +6,9 @@ def is_login():
 
 
 def login_success(user):
+    session.clear()
     session['LOGIN_USER'] = user.to_json()
 
 
 def logout():
-    session.pop('LOGIN_USER', True)
+    session.clear()

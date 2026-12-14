@@ -20,10 +20,11 @@ def index():
 
 @base_bp.route('/login', methods=['POST'])
 def login():
-    username = request.form['username']
-    password = request.form['password']
-    user = User.query.filter_by(username=username, password=password).first()
-    if user is not None:
+    username = request.form.get('username', '')
+    password = request.form.get('password', '')
+    user = User.query.filter_by(username=username).first()
+    if user is not None and user.check_password(password):
+        db.session.commit()
         session_util.login_success(user)
         return jsonify(Msg(True, gettext('login success')))
     return jsonify(Msg(False, gettext('username or password wrong')))
