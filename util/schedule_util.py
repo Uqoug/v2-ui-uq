@@ -1,4 +1,5 @@
 import atexit
+import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -15,24 +16,24 @@ def before_exit():
     __running = False
     __future = None
     schedule.clear()
-    __thread_pool.shutdown(False)
+    __thread_pool.shutdown(wait=False)
 
 
 def schedule_job(target, seconds=1):
-    schedule.every(seconds).seconds.do(target)
+    schedule.every(max(float(seconds), 1)).seconds.do(target)
 
 
 def start_schedule():
     global __future
-    if __future:
+    if __future is not None:
         return
 
-    def target():
+    def run_scheduler():
         while __running:
             time.sleep(1)
             try:
                 schedule.run_pending()
             except Exception:
-                pass
+                logging.exception('Scheduled task failed')
 
-    __future = __thread_pool.submit(target)
+    __future = __thread_pool.submit(run_scheduler)
