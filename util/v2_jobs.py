@@ -2,7 +2,7 @@ import logging
 import threading
 from functools import wraps
 
-from init import db
+from init import app, db
 from util import config, v2_util
 from util.schedule_util import schedule_job
 from v2ray.models import Inbound
@@ -38,9 +38,12 @@ def check_v2_config_job():
         if not __v2_config_changed:
             return
         try:
-            v2_config = v2_util.gen_v2_config_from_db()
-            if v2_util.write_v2_config(v2_config):
-                __v2_config_changed = False
+            # Scheduler callbacks run outside request context; Flask-SQLAlchemy
+            # requires an application context for database access.
+            with app.app_context():
+                v2_config = v2_util.gen_v2_config_from_db()
+                if v2_util.write_v2_config(v2_config):
+                    __v2_config_changed = False
         except Exception:
             logging.exception('Failed to synchronize V2Ray configuration')
 
@@ -48,22 +51,23 @@ def check_v2_config_job():
 def traffic_job():
     with __lock:
         try:
-            if not v2_util.is_running():
-                return
-            traffics = v2_util.get_inbounds_traffic()
-            if not traffics:
-                return
-            for traffic in traffics:
-                tag = traffic.get('tag')
-                if not tag:
-                    continue
-                upload = int(traffic.get('uplink', 0) or 0)
-                download = int(traffic.get('downlink', 0) or 0)
-                Inbound.query.filter_by(tag=tag).update({
-                    'up': Inbound.up + upload,
-                    'down': Inbound.down + download
-                })
-            db.session.commit()
+            with app.app_context():
+                if not v2_util.is_running():
+                    return
+                traffics = v2_util.get_inbounds_traffic()
+                if not traffics:
+                    return
+                for traffic in traffics:
+                    tag = traffic.get('tag')
+                    if not tag:
+                        continue
+                    upload = int(traffic.get('uplink', 0) or 0)
+                    download = int(traffic.get('downlink', 0) or 0)
+                    Inbound.query.filter_by(tag=tag).update({
+                        'up': Inbound.up + upload,
+                        'down': Inbound.down + download
+                    })
+                db.session.commit()
         except Exception:
             db.session.rollback()
             logging.exception('Failed to update inbound traffic')
