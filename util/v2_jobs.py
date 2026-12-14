@@ -50,8 +50,8 @@ def check_v2_config_job():
 
 def traffic_job():
     with __lock:
-        try:
-            with app.app_context():
+        with app.app_context():
+            try:
                 if not v2_util.is_running():
                     return
                 traffics = v2_util.get_inbounds_traffic()
@@ -68,9 +68,9 @@ def traffic_job():
                         'down': Inbound.down + download
                     })
                 db.session.commit()
-        except Exception:
-            db.session.rollback()
-            logging.exception('Failed to update inbound traffic')
+            except Exception:
+                db.session.rollback()
+                logging.exception('Failed to update inbound traffic')
 
 
 def init():
