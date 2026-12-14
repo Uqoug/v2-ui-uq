@@ -1,4 +1,5 @@
 from sqlalchemy import Column, Integer, String, Boolean
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from init import db
 
@@ -16,12 +17,28 @@ class User(db.Model):
 
     def __init__(self, username, password):
         self.username = username
-        self.password = password
+        self.set_password(password)
+
+    def set_password(self, password):
+        self.password = generate_password_hash(password)
+
+    def check_password(self, password):
+        # Upgrade existing plaintext passwords transparently on successful login.
+        try:
+            if check_password_hash(self.password, password):
+                return True
+        except (TypeError, ValueError):
+            pass
+
+        if self.password == password:
+            self.set_password(password)
+            return True
+        return False
 
     def to_json(self):
+        # Never put password hashes (or legacy plaintext passwords) in the session.
         return {
             'username': self.username,
-            'password': self.password,
         }
 
 
