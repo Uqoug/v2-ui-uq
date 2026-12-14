@@ -13,15 +13,20 @@ __v2_config_changed = True
 
 def mark_v2_config_changed():
     global __v2_config_changed
-    __v2_config_changed = True
+    with __lock:
+        __v2_config_changed = True
 
 
 def v2_config_change(func):
     @wraps(func)
     def inner(*args, **kwargs):
         result = func(*args, **kwargs)
-        # A failed API response must not trigger a config rewrite/restart.
-        if getattr(result, 'status_code', 200) < 400:
+        succeeded = getattr(result, 'status_code', 200) < 400
+        if succeeded and hasattr(result, 'get_json'):
+            payload = result.get_json(silent=True)
+            if isinstance(payload, dict) and payload.get('success') is False:
+                succeeded = False
+        if succeeded:
             mark_v2_config_changed()
         return result
     return inner
@@ -29,9 +34,6 @@ def v2_config_change(func):
 
 def check_v2_config_job():
     global __v2_config_changed
-    if not __v2_config_changed:
-        return
-
     with __lock:
         if not __v2_config_changed:
             return
