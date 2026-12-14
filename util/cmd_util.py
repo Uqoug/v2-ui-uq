@@ -1,25 +1,23 @@
+import logging
 import subprocess
-from threading import Timer
 
 
 def exec_cmd(cmd, timeout=10):
-    code = -100
-    p = None
+    """Run a configured system command without timer races or pipe deadlocks."""
     try:
-        def close_task():
-            if p:
-                p.kill()
-        task = Timer(timeout, close_task)
-        task.start()
-        with subprocess.Popen(['sh', '-c', cmd], shell=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as process:
-            p = process
-            code = process.wait(timeout)
-            result = process.stdout.read()
-            p = None
-            task.cancel()
-        return result.decode('utf-8'), code
-    except BaseException:
-        return '', code
-    finally:
-        if p:
-            p.kill()
+        process = subprocess.Popen(
+            ['sh', '-c', cmd],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            output, _ = process.communicate(timeout=max(float(timeout), 0.1))
+        except subprocess.TimeoutExpired:
+            process.kill()
+            output, _ = process.communicate()
+            logging.warning('Command timed out after %s seconds: %s', timeout, cmd)
+            return output.decode('utf-8', errors='replace'), -1
+        return output.decode('utf-8', errors='replace'), process.returncode
+    except (OSError, TypeError, ValueError) as exc:
+        logging.exception('Failed to execute command: %s', exc)
+        return '', -1
